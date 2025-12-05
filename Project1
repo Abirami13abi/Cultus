@@ -1,0 +1,80 @@
+import heapq, math, time, random
+
+class Node:
+    def __init__(self, x, y, cost=1):
+        self.x, self.y, self.cost = x, y, cost
+        self.g = float('inf')
+        self.h = 0
+        self.f = float('inf')
+        self.parent = None
+    def __lt__(self, other): return self.f < other.f
+
+def manhattan(a, b): return abs(a.x - b.x) + abs(a.y - b.y)
+def euclidean(a, b): return math.hypot(a.x - b.x, a.y - b.y)
+
+def get_neighbors(grid, node):
+    dirs = [(-1,0),(1,0),(0,-1),(0,1)]
+    neighbors = []
+    for dx, dy in dirs:
+        x, y = node.x + dx, node.y + dy
+        if 0 <= x < len(grid) and 0 <= y < len(grid[0]):
+            neighbor = grid[x][y]
+            if neighbor.cost < float('inf'):
+                neighbors.append(neighbor)
+    return neighbors
+
+def reconstruct_path(end):
+    path = []
+    while end:
+        path.append((end.x, end.y))
+        end = end.parent
+    return path[::-1]
+
+def a_star(grid, start, end, heuristic):
+    open_set, closed_set = [], set()
+    start.g, start.h = 0, heuristic(start, end)
+    start.f = start.h
+    heapq.heappush(open_set, start)
+
+    while open_set:
+        current = heapq.heappop(open_set)
+        if current == end: return reconstruct_path(end)
+        closed_set.add((current.x, current.y))
+
+        for neighbor in get_neighbors(grid, current):
+            if (neighbor.x, neighbor.y) in closed_set: continue
+            tentative_g = current.g + neighbor.cost
+            if tentative_g < neighbor.g:
+                neighbor.parent = current
+                neighbor.g = tentative_g
+                neighbor.h = heuristic(neighbor, end)
+                neighbor.f = neighbor.g + neighbor.h
+                heapq.heappush(open_set, neighbor)
+    return []
+
+def generate_grid(size, density):
+    grid = [[Node(x, y, cost=random.choice([1,2,3])) for y in range(size)] for x in range(size)]
+    for _ in range(int(size*size*density)):
+        x, y = random.randint(0, size-1), random.randint(0, size-1)
+        grid[x][y].cost = float('inf')  # obstacle
+    return grid
+
+def run_tests(size=20, density=0.2):
+    results = {'Manhattan': [], 'Euclidean': []}
+    for heuristic in [manhattan, euclidean]:
+        for _ in range(10):
+            grid = generate_grid(size, density)
+            start, end = grid[0][0], grid[size-1][size-1]
+            t0 = time.time()
+            path = a_star(grid, start, end, heuristic)
+            t1 = time.time()
+            explored = sum(1 for row in grid for node in row if node.g < float('inf'))
+            results[heuristic.__name__.capitalize()].append((t1 - t0, explored))
+    return results
+
+if __name__ == "__main__":
+    stats = run_tests()
+    for h in stats:
+        times = [t for t, _ in stats[h]]
+        nodes = [n for _, n in stats[h]]
+        print(f"{h} - Avg Time: {sum(times)/len(times):.4f}s, Avg Nodes: {sum(nodes)//len(nodes)}")
